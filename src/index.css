@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+@theme {
+  --color-premium-dark: #050a14;
+  --color-premium-card: #0f172a;
+  --color-premium-neon: #00f2ff;
+  --color-premium-gold: #fbbf24;
+  --color-premium-accent: #7c3aed;
+  
+  --animate-glow: glow 2s ease-in-out infinite alternate;
+  --animate-float: float 3s ease-in-out infinite;
+  
+  @keyframes glow {
+    from { box-shadow: 0 0 5px #00f2ff, 0 0 10px #00f2ff; }
+    to { box-shadow: 0 0 20px #00f2ff, 0 0 30px #00f2ff; }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+}
+
+@layer base {
+  body {
+    background-color: var(--color-premium-dark);
+    color: white;
+    overflow: hidden;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+}
+
+@layer components {
+  .glass-card {
+    background-color: rgba(15, 23, 42, 0.4);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 1rem;
+  }
+  
+  .neon-button {
+    position: relative;
+    padding: 0.75rem 2rem;
+    background-color: var(--color-premium-neon);
+    color: black;
+    font-weight: 700;
+    border-radius: 9999px;
+    transition: all 0.3s;
+    box-shadow: 0 0 15px rgba(0, 242, 255, 0.5);
+  }
+
+  .neon-button:hover {
+    transform: scale(1.05);
+  }
+
+  .neon-button:active {
+    transform: scale(0.95);
+  }
+
+  .neon-text {
+    color: var(--color-premium-neon);
+    filter: drop-shadow(0 0 10px rgba(0, 242, 255, 0.8));
+  }
+}
+
+/* Custom Styles for Game */
+.stadium-bg {
+  background: radial-gradient(circle at center, #1a2a4a 0%, #050a14 100%);
+}
+
+.ball-shadow {
+  filter: drop-shadow(0 10px 15px rgba(0,0,0,0.5));
+}
