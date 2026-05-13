@@ -7,8 +7,16 @@
   --color-premium-gold: #fbbf24;
   --color-premium-accent: #7c3aed;
   
+  --color-field-1: #2e5d32;
+  --color-field-2: #3a753f;
+  --color-field-3: #468d4c;
+  --color-field-4: #51a559;
+  
+  --color-night-sky: #0b132b;
+  
   --animate-glow: glow 2s ease-in-out infinite alternate;
   --animate-float: float 3s ease-in-out infinite;
+  --animate-pulse-timing: pulse-timing 1s ease-in-out infinite;
   
   @keyframes glow {
     from { box-shadow: 0 0 5px #00f2ff, 0 0 10px #00f2ff; }
@@ -17,6 +25,10 @@
   @keyframes float {
     0%, 100% { transform: translateY(0); }
     50% { transform: translateY(-10px); }
+  }
+  @keyframes pulse-timing {
+    0%, 100% { opacity: 0.8; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.05); }
   }
 }
 
@@ -67,6 +79,14 @@
   background: radial-gradient(circle at center, #1a2a4a 0%, #050a14 100%);
 }
 
-.ball-shadow {
-  filter: drop-shadow(0 10px 15px rgba(0,0,0,0.5));
+.timing-bar-gradient {
+  background: linear-gradient(90deg, #ff4d4d 0%, #ffcc00 50%, #00ff88 100%);
+}
+
+.text-stroke {
+  -webkit-text-stroke: 1px rgba(0,0,0,0.5);
+}
+
+.shadow-black {
+  text-shadow: 4px 4px 0px rgba(0,0,0,1);
 }

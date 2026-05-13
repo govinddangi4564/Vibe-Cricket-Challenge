@@ -1,210 +1,246 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import StadiumBackground from '../components/StadiumBackground';
+import { Canvas } from '@react-three/fiber';
+import { PerspectiveCamera, OrbitControls, Environment, Stars } from '@react-three/drei';
 import ScoreBoard from '../components/ScoreBoard';
-import Bat from '../components/Bat';
-import Ball from '../components/Ball';
+import Stadium3D from '../components/Stadium3D';
+import Ball3D from '../components/Ball3D';
+import Stumps3D from '../components/Stumps3D';
+import Player3D from '../components/Player3D';
+import TimingBar from '../components/TimingBar';
 
 const GamePage = ({ onEnd }) => {
   const [score, setScore] = useState(0);
-  const [combo, setCombo] = useState(1);
-  const [timer, setTimer] = useState(60);
+  const [wickets, setWickets] = useState(0);
   const [isSwinging, setIsSwinging] = useState(false);
-  const [mousePos, setMousePos] = useState(0.5);
+  const [ball, setBall] = useState({ active: false, x: 0, y: 0.5, z: -50, speed: 0.5, isGolden: false });
   const [feedback, setFeedback] = useState(null);
+  const [isStumpHit, setIsStumpHit] = useState(false);
+  const [mousePos, setMousePos] = useState(0);
   
-  // Ball State
-  const [ball, setBall] = useState({
-    active: false,
-    x: 50,
-    y: 20,
-    size: 10,
-    speed: 0.5,
-    swing: 0,
-    isGolden: false,
-    rotation: 0
-  });
+  const timingRef = useRef();
+  const gameEnded = wickets >= 6;
 
-  const [gameEnded, setGameEnded] = useState(false);
-  const ballCountRef = useRef(0);
-
-  const gameLoopRef = useRef();
-  const lastTimeRef = useRef();
-  const timerIntervalRef = useRef();
-  const audioContext = useRef(null);
-
-  // Sounds
+  // Sound Effects
   const playSound = (type) => {
-    const frequencies = { 'six': 800, 'four': 600, 'hit': 400, 'miss': 200, 'golden': 1200 };
+    const frequencies = { 'six': 800, 'four': 600, 'hit': 400, 'miss': 200, 'wicket': 150, 'swoosh': 300 };
     try {
-      if (!audioContext.current) audioContext.current = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = audioContext.current.createOscillator();
-      const gain = audioContext.current.createGain();
-      osc.type = type === 'golden' ? 'sawtooth' : 'square';
-      osc.frequency.setValueAtTime(frequencies[type] || 440, audioContext.current.currentTime);
-      gain.gain.setValueAtTime(0.1, audioContext.current.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, audioContext.current.currentTime + 0.2);
-      osc.connect(gain); gain.connect(audioContext.current.destination);
-      osc.start(); osc.stop(audioContext.current.currentTime + 0.2);
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(frequencies[type] || 440, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + 0.15);
     } catch (e) {}
   };
 
   const spawnBall = useCallback(() => {
-    ballCountRef.current += 1;
-    const isGolden = ballCountRef.current % 5 === 0;
-    const difficultyFactor = Math.min(score / 200, 0.5); // Increase speed with score
-    const randomSpeed = (0.7 + difficultyFactor) + Math.random() * 0.5;
-    const randomSwing = (Math.random() - 0.5) * 0.4; // Swing factor
-    
+    if (gameEnded || ball.active) return;
+    setIsStumpHit(false);
+    const isGolden = Math.random() > 0.8;
     setBall({
       active: true,
-      x: 50 + (Math.random() - 0.5) * 15,
-      y: 30,
-      size: 10,
-      speed: randomSpeed,
-      swing: randomSwing,
-      isGolden: isGolden,
-      rotation: 0
+      x: (Math.random() - 0.5) * 1.5,
+      y: 0.5,
+      z: -50,
+      speed: 0.4 + Math.random() * 0.3, // Significantly slower
+      isGolden
     });
-    if (isGolden) playSound('golden');
-  }, [score]);
+  }, [gameEnded, ball.active]);
 
-  const handleHit = useCallback(() => {
-    if (!ball.active || isSwinging) return;
+  const handleHit = () => {
+    if (!ball.active) {
+      if (!gameEnded) spawnBall();
+      return;
+    }
     
+    if (isSwinging) return;
     setIsSwinging(true);
-    setTimeout(() => setIsSwinging(false), 250);
+    playSound('swoosh');
+    setTimeout(() => setIsSwinging(false), 500);
 
-    const hitZoneY = ball.y;
-    let runs = 0;
-    let msg = "";
+    const hitPos = timingRef.current?.getPos() || 0;
+    
+    // Check if ball is in hit zone (Z between 1 and 10) - Wider window
+    if (ball.z > 1 && ball.z < 10) {
+      let runs = 0;
+      let msg = "";
+      let color = "bg-green-500";
 
-    // Reaction Window narrows as score increases
-    const perfectTolerance = Math.max(4 - (score / 100), 1.5);
-    const goodTolerance = Math.max(8 - (score / 100), 4);
-
-    if (hitZoneY > 70 && hitZoneY < 95) {
-      const distanceToSweetSpot = Math.abs(hitZoneY - 82);
-      const multiplier = ball.isGolden ? 2 : 1;
-      
-      if (distanceToSweetSpot < perfectTolerance) {
-        runs = 6 * multiplier;
-        msg = ball.isGolden ? "GOLDEN SIX!!" : "PERFECT SIX!";
-        playSound('six');
-      } else if (distanceToSweetSpot < goodTolerance) {
-        runs = 4 * multiplier;
-        msg = "CRACKING FOUR!";
-        playSound('four');
-      } else {
-        runs = (Math.floor(Math.random() * 2) + 1) * multiplier;
-        msg = runs >= 2 ? "NICE TWO" : "SINGLE";
+      if (hitPos >= 65 && hitPos <= 85) {
+        const distFromCenter = Math.abs(hitPos - 75);
+        if (distFromCenter < 5) {
+          runs = 6;
+          msg = "MAGNIFICENT SIX!";
+          playSound('six');
+        } else {
+          runs = 4;
+          msg = "CRACKING FOUR!";
+          playSound('four');
+        }
+      } else if (hitPos >= 50 && hitPos <= 95) {
+        runs = Math.random() > 0.5 ? 2 : 1;
+        msg = `${runs} RUNS`;
         playSound('hit');
+      } else {
+        setWickets(prev => prev + 1);
+        msg = "BOWLED!";
+        color = "bg-red-600";
+        playSound('wicket');
+        setIsStumpHit(true); // Now we set stump hit on miss
+        setBall(prev => ({ ...prev, active: false }));
+        setFeedback({ text: msg, color });
+        return;
       }
 
-      setScore(prev => prev + (runs * combo));
-      setCombo(prev => prev + 1);
-      setFeedback({ text: msg, runs, isGolden: ball.isGolden });
+      setScore(prev => prev + runs);
+      setFeedback({ text: msg, color });
       setBall(prev => ({ ...prev, active: false }));
     }
-  }, [ball, combo, isSwinging, score]);
-
-  // Game Loop
-  useEffect(() => {
-    const update = (time) => {
-      setBall(prev => {
-        if (!prev.active) return prev;
-        const newY = prev.y + prev.speed;
-        const newX = prev.x + (prev.y > 50 ? prev.swing * 2 : prev.swing); // Swing intensifies as it nears
-        const newSize = 10 + (newY - 30) * 2;
-        if (newY > 105) {
-          setCombo(1);
-          setFeedback({ text: "OUT!", runs: 0 });
-          playSound('miss');
-          return { ...prev, active: false };
-        }
-        return { ...prev, y: newY, x: newX, size: newSize, rotation: prev.rotation + 15 };
-      });
-      gameLoopRef.current = requestAnimationFrame(update);
-    };
-    gameLoopRef.current = requestAnimationFrame(update);
-    return () => cancelAnimationFrame(gameLoopRef.current);
-  }, []);
-
-  useEffect(() => {
-    timerIntervalRef.current = setInterval(() => {
-      setTimer(prev => {
-        if (prev <= 1) {
-          setGameEnded(true);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    const spawnInterval = setInterval(() => {
-      setBall(prev => { if (!prev.active && !gameEnded) spawnBall(); return prev; });
-    }, 1200);
-    return () => { clearInterval(timerIntervalRef.current); clearInterval(spawnInterval); };
-  }, [gameEnded, spawnBall]);
-
-  useEffect(() => { if (gameEnded) onEnd(score); }, [gameEnded, onEnd, score]);
-
-  // Mouse/Touch Tracking
-  const handleMove = (e) => {
-    const x = e.clientX || (e.touches && e.touches[0].clientX);
-    const percent = x / window.innerWidth;
-    setMousePos(percent);
   };
 
+  // 3D Game Loop
   useEffect(() => {
-    window.addEventListener('mousemove', handleMove);
-    window.addEventListener('touchmove', handleMove);
-    return () => {
-      window.removeEventListener('mousemove', handleMove);
-      window.removeEventListener('touchmove', handleMove);
+    let animationFrame;
+    const update = () => {
+      setBall(prev => {
+        if (!prev.active) return prev;
+        const nextZ = prev.z + prev.speed;
+        
+        if (nextZ > 12) {
+          // Ball went past the batsman
+          setBall(prevB => ({ ...prevB, active: false }));
+          
+          // Logic: Only a wicket if it was a "Bowled" (Hitting stumps) 
+          // or if the user swung and missed.
+          // For simplicity: If user didn't click, it's just a dot ball.
+          // This prevents "consuming unnecessary balls".
+          setFeedback({ text: "DOT BALL", color: 'bg-slate-600' });
+          return { ...prev, active: false };
+        }
+        
+        return { ...prev, z: nextZ };
+      });
+      animationFrame = requestAnimationFrame(update);
     };
+    animationFrame = requestAnimationFrame(update);
+    return () => cancelAnimationFrame(animationFrame);
   }, []);
 
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (!ball.active && !gameEnded) {
+        spawnBall();
+      }
+    }, 4000); // 4 seconds delay for a better flow
+    return () => clearInterval(interval);
+  }, [ball.active, gameEnded, spawnBall]);
+
+  useEffect(() => {
+    if (gameEnded) setTimeout(() => onEnd(score), 3000);
+  }, [gameEnded, onEnd, score]);
+
+  const onMouseMove = (e) => {
+    const x = (e.clientX / window.innerWidth - 0.5) * 10;
+    setMousePos(x);
+  };
+
   return (
-    <div className="relative w-full h-full cursor-none overflow-hidden" onClick={handleHit}>
-      <StadiumBackground />
-      <ScoreBoard score={score} combo={combo} timer={timer} />
+    <div className="relative w-full h-full bg-[#020617] overflow-hidden" onMouseMove={onMouseMove} onClick={handleHit}>
+      <div className="absolute inset-0">
+        <Canvas shadows>
+          <Suspense fallback={null}>
+            <PerspectiveCamera makeDefault position={[0, 5, 18]} fov={40} />
+            <OrbitControls 
+              enableZoom={false} 
+              enablePan={false} 
+              minPolarAngle={Math.PI / 3} 
+              maxPolarAngle={Math.PI / 3}
+              minAzimuthAngle={-Math.PI / 10}
+              maxAzimuthAngle={Math.PI / 10}
+            />
+            
+            <Stadium3D />
+            
+            {/* Stumps at both ends */}
+            <Stumps3D position={[0, -2, -50]} isHit={false} /> {/* Bowler End */}
+            <Stumps3D position={[0, -2, 5.5]} isHit={isStumpHit} /> {/* Batsman End */}
+            
+            {/* Players - Bat is now integrated inside Player3D */}
+            <Player3D type="batsman" position={[mousePos, -2, 5]} isSwinging={isSwinging} />
+            <Player3D type="bowler" position={[0, -2, -55]} />
+            
+            {ball.active && (
+              <Ball3D position={ball} isGolden={ball.isGolden} />
+            )}
+          </Suspense>
+        </Canvas>
+      </div>
+
+      {/* Next Ball Countdown Indicator */}
+      {!ball.active && !gameEnded && (
+        <div className="absolute top-32 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none">
+          <div className="text-white/30 font-black italic text-xl uppercase tracking-[0.3em] mb-2">Next Delivery</div>
+          <div className="flex gap-2">
+            <motion.div 
+              animate={{ opacity: [0.2, 1, 0.2] }} 
+              transition={{ repeat: Infinity, duration: 1 }}
+              className="w-3 h-3 rounded-full bg-yellow-400" 
+            />
+            <motion.div 
+              animate={{ opacity: [0.2, 1, 0.2] }} 
+              transition={{ repeat: Infinity, duration: 1, delay: 0.3 }}
+              className="w-3 h-3 rounded-full bg-yellow-400" 
+            />
+            <motion.div 
+              animate={{ opacity: [0.2, 1, 0.2] }} 
+              transition={{ repeat: Infinity, duration: 1, delay: 0.6 }}
+              className="w-3 h-3 rounded-full bg-yellow-400" 
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Broadcast Style Overlay UI */}
+      <div className="absolute inset-0 pointer-events-none">
+        <ScoreBoard score={score} wickets={wickets} />
+        
+        {/* Timing Bar at bottom center */}
+        <div className="absolute bottom-12 left-1/2 -translate-x-1/2 w-full max-w-md">
+          <TimingBar ref={timingRef} isActive={ball.active} />
+        </div>
+
+        {/* Speed Indicator */}
+        {ball.active && (
+          <div className="absolute top-24 left-1/2 -translate-x-1/2 bg-black/40 backdrop-blur-md px-4 py-1 rounded-full border border-white/10">
+            <span className="text-white font-bold italic text-sm">{(ball.speed * 100).toFixed(0)} km/h</span>
+          </div>
+        )}
+      </div>
 
       <AnimatePresence>
         {feedback && (
           <motion.div
             key={Date.now()}
-            initial={{ scale: 0, rotate: -20, opacity: 0 }}
-            animate={{ scale: [1, 1.5, 1.2], rotate: [0, 10, -5], opacity: 1 }}
+            initial={{ scale: 0, y: 100, opacity: 0 }}
+            animate={{ scale: 1, y: 0, opacity: 1 }}
             exit={{ scale: 2, opacity: 0 }}
-            onAnimationComplete={() => setTimeout(() => setFeedback(null), 500)}
-            className="absolute left-1/2 -translate-x-1/2 top-1/2 z-40"
+            onAnimationComplete={() => setTimeout(() => setFeedback(null), 1200)}
+            className="absolute left-1/2 -translate-x-1/2 top-1/4 z-50 pointer-events-none"
           >
-            <div className={`px-8 py-4 rounded-xl border-4 skew-x-[-10deg] ${
-              feedback.isGolden ? 'bg-premium-gold border-white text-black' : 
-              feedback.runs >= 6 ? 'bg-premium-neon border-white text-black' : 'bg-white border-premium-neon text-black'
-            } shadow-[8px_8px_0px_rgba(0,0,0,1)]`}>
-              <h3 className="text-5xl font-black italic uppercase tracking-tighter">
-                {feedback.text}
-              </h3>
+            <div className={`px-16 py-10 rounded-2xl border-4 skew-x-[-15deg] ${feedback.color} text-white font-black italic text-8xl shadow-[10px_10px_0px_rgba(0,0,0,1)] text-stroke`}>
+              {feedback.text}
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <div className="absolute inset-0 z-10">
-        {ball.active && (
-          <Ball x={ball.x} y={ball.y} size={ball.size} rotation={ball.rotation} isGolden={ball.isGolden} />
-        )}
-        <Bat position={mousePos} isSwinging={isSwinging} />
+      <div className="absolute bottom-6 right-6 text-white/30 text-[10px] font-bold uppercase tracking-widest">
+        MOVE MOUSE TO AIM • CLICK TO HIT
       </div>
-
-      <motion.div 
-        className="fixed w-10 h-10 border-4 border-premium-neon rounded-full pointer-events-none z-50 flex items-center justify-center"
-        animate={{ x: mousePos * window.innerWidth - 20, y: window.innerHeight * 0.85 }}
-        transition={{ type: 'spring', damping: 25, stiffness: 400 }}
-      >
-        <div className="w-1 h-1 bg-premium-neon rounded-full" />
-      </motion.div>
     </div>
   );
 };

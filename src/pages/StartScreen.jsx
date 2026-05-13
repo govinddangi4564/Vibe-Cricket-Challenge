@@ -8,15 +8,10 @@ const StartScreen = ({ onStart, highScore }) => {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="relative w-full h-full flex flex-col items-center justify-center bg-premium-dark"
+      className="relative w-full h-full flex flex-col items-center justify-center bg-[#050a14]"
     >
-      {/* Background with Comic Asset */}
-      <div 
-        className="absolute inset-0 bg-cover bg-center opacity-50 grayscale hover:grayscale-0 transition-all duration-1000"
-        style={{ backgroundImage: 'url("/assets/stadium.png")' }}
-      />
-      
-      {/* Dark Overlay with Gradient */}
+      {/* Sleek Dark Gradient */}
+      <div className="absolute inset-0 bg-radial-gradient from-premium-neon/5 to-transparent" />
       <div className="absolute inset-0 bg-gradient-to-t from-premium-dark via-premium-dark/80 to-transparent" />
 
       {/* Content */}
@@ -27,10 +22,10 @@ const StartScreen = ({ onStart, highScore }) => {
           transition={{ delay: 0.2, type: 'spring', stiffness: 100 }}
           className="mb-8"
         >
-          <h2 className="text-premium-neon font-bold tracking-widest uppercase mb-2">Arcade Experience</h2>
-          <h1 className="text-6xl md:text-8xl font-black italic text-white drop-shadow-[0_0_20px_rgba(0,242,255,0.5)] leading-tight">
-            VIBE CODING<br/>
-            <span className="text-premium-neon">CRICKET</span>
+          <h2 className="text-yellow-400 font-black tracking-widest uppercase mb-2 text-stroke italic">Arcade Experience</h2>
+          <h1 className="text-6xl md:text-8xl font-black italic text-white leading-tight text-stroke shadow-black">
+            VIBE<br/>
+            <span className="text-yellow-400">CRICKET</span>
           </h1>
         </motion.div>
 
@@ -62,28 +57,28 @@ const StartScreen = ({ onStart, highScore }) => {
           </div>
         </motion.div>
 
-        {/* Leaderboard Preview */}
-        <motion.div 
-          initial={{ y: 50, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.6 }}
-          className="mt-8 glass-card p-4 w-full max-w-sm"
-        >
-          <div className="flex items-center gap-2 mb-3 border-b border-white/10 pb-2">
-            <Trophy className="text-premium-gold" size={18} />
-            <span className="text-xs font-black uppercase tracking-widest text-premium-gold">Global Ranking</span>
+      {/* Leaderboard Preview in Corner */}
+      <motion.div 
+        initial={{ x: 50, opacity: 0 }}
+        animate={{ x: 0, opacity: 1 }}
+        transition={{ delay: 0.6 }}
+        className="absolute bottom-6 right-6 glass-card p-4 w-full max-w-[240px] z-20"
+      >
+        <div className="flex items-center gap-2 mb-3 border-b border-white/10 pb-2">
+          <Trophy className="text-premium-gold" size={16} />
+          <span className="text-[10px] font-black uppercase tracking-widest text-premium-gold">Global Ranking</span>
+        </div>
+        <div className="space-y-1.5">
+          <div className="flex justify-between items-center bg-white/5 p-2 rounded border-l-4 border-premium-neon">
+            <span className="text-[10px] font-bold">1. PLAYER_ONE</span>
+            <span className="text-xs font-black">942</span>
           </div>
-          <div className="space-y-2">
-            <div className="flex justify-between items-center bg-white/5 p-2 rounded border-l-4 border-premium-neon">
-              <span className="text-xs font-bold">1. PLAYER_ONE</span>
-              <span className="text-sm font-black">942</span>
-            </div>
-            <div className="flex justify-between items-center bg-white/5 p-2 rounded border-l-4 border-premium-gold">
-              <span className="text-xs font-bold text-premium-gold">YOU</span>
-              <span className="text-sm font-black text-premium-gold">{highScore}</span>
-            </div>
+          <div className="flex justify-between items-center bg-white/5 p-2 rounded border-l-4 border-premium-gold">
+            <span className="text-[10px] font-bold text-premium-gold">YOU</span>
+            <span className="text-xs font-black text-premium-gold">{highScore}</span>
           </div>
-        </motion.div>
+        </div>
+      </motion.div>
       </div>
 
       {/* Floating Particles/Elements */}
